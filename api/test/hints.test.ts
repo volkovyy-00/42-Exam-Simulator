@@ -37,6 +37,12 @@ describe('post-filter (unit)', () => {
     }
   });
 
+  it('an accepted L1 has no code to fingerprint, so containment is null (not measured)', () => {
+    const v = postFilter({ level: 1, text: GOOD_L1, reference: REF_ECHO, allowed: allowEcho });
+    assert.equal(v.verdict, 'ok');
+    assert.equal(v.containment, null);
+  });
+
   it('an L2 output with 2 code lines is rejected; 1 short line passes', () => {
     const one = 'The missing concept is the trailing newline.\n```c\nwrite(fd, "x", 1);\n```\nTry it, then resubmit.';
     assert.equal(postFilter({ level: 2, text: one, reference: REF_ECHO, allowed: allowEcho }).ok, true);

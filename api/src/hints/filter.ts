@@ -167,6 +167,11 @@ export interface FilterVerdict {
   ok: boolean;
   /** 'ok' or 'reject:<rule>' (hint_log.filter_verdict). */
   verdict: string;
+  /**
+   * Winnowing containment of the output's code in the reference, or null when not measured: fewer
+   * than FILTER.containmentMinTokens code tokens. An accepted L1 is always null, because any code
+   * line rejects it as code_in_l1 before this check (DESIGN.md §8).
+   */
   containment: number | null;
   /** The L3 skeleton (fenced code), for the sandbox check in service.ts. */
   skeleton: string | null;
