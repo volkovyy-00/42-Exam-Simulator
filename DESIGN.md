@@ -448,7 +448,7 @@ CREATE TABLE hint_log (
   ttft_ms           INTEGER,
   latency_ms        INTEGER,
   filter_verdict    TEXT,          -- 'ok' | 'reject:<rule>'
-  containment       REAL,
+  containment       REAL,          -- NULL = not measured (< 15 code tokens, cache hit, no model call)
   swapped           INTEGER NOT NULL DEFAULT 0,
   raw_output        TEXT,
   shown_output      TEXT NOT NULL,
@@ -694,6 +694,12 @@ enforces 1 in flight per `user_id` as a backstop.
   containment ≥ 0.35 against `content/fingerprints/<id>.json`, L3 skeleton run through the
   dispatcher, non-allowlisted functions, injection keywords. One regenerate at temperature 0.2,
   then the canned hint, then the deterministic diff hint.
+- Containment runs on every output but measures only its code (fenced blocks plus statement-like
+  lines, function headers removed), and only when that code has ≥ 15 normalized tokens; below
+  that it is noise and `hint_log.containment` stays NULL ("not measured", not 0). An accepted L1
+  therefore always logs NULL: any code line rejects L1 first (`code_in_l1`), so it has no code to
+  fingerprint. Short L2 lines usually log NULL too. Cache hits, injection refusals and diff hints
+  make no model call and log NULL.
 
 ## 9. Configuration (`.env`)
 
