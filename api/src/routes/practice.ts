@@ -54,7 +54,13 @@ export async function practiceRoutes(app: FastifyInstance, { ctx }: { ctx: Ctx }
     if (activeExam(ctx, user.id)) return sendError(reply, 403, 'forbidden', 'No solution reveal during an exam.');
     const graded = ctx.db.prepare(`SELECT 1 FROM submissions WHERE user_id = ? AND exercise_id = ?
         AND mode = 'practice' AND verdict IN ('PASS','FAIL') LIMIT 1`).get(user.id, ex.id);
-    if (!graded) return sendError(reply, 403, 'forbidden', 'Submit at least one graded attempt first.');
+    // Admins (the instance owner) may reveal without an attempt; an exercise revealed once stays
+    // viewable. Everyone else needs one graded practice attempt first.
+    const alreadyRevealed = ctx.db.prepare('SELECT 1 FROM reveals WHERE user_id = ? AND exercise_id = ?')
+      .get(user.id, ex.id);
+    if (!graded && !user.is_admin && !alreadyRevealed) {
+      return sendError(reply, 403, 'forbidden', 'Submit at least one graded attempt first.');
+    }
     const source = ctx.content.reference(ex.id);
     if (source === null) return sendError(reply, 404, 'not_found', 'No reference solution for this exercise.');
     ctx.db.prepare('INSERT OR IGNORE INTO reveals (user_id, exercise_id, revealed_at) VALUES (?, ?, ?)')

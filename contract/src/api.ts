@@ -72,6 +72,8 @@ export interface ExerciseSummary {
   attempts: number;
   solved: boolean;
   solved_without_hints: boolean;
+  /** The user has revealed the reference solution (a `reveals` row exists). */
+  revealed: boolean;
 }
 
 export interface ExerciseListResponse {

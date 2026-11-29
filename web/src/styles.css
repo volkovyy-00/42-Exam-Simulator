@@ -139,6 +139,7 @@ footer.disclaimer { margin-top: auto; padding: 16px; font-size: 13px; color: var
 .row.static { cursor: default; }
 .badge { font-size: 13px; padding: 2px 8px; border-radius: 999px; background: var(--key-bg); }
 .badge.good { color: var(--ok); font-weight: 600; }
+.badge.revealed { background: var(--warn-bg); color: var(--warn-fg); margin-left: 6px; }
 
 /* Practice */
 .title { margin: 12px 0 4px; font-size: 20px; }

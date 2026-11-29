@@ -16,6 +16,7 @@ export function ExerciseList() {
   const clean = list.filter((e) => e.solved_without_hints).length;
   const solved = list.filter((e) => e.solved).length;
   const tried = list.filter((e) => e.attempts > 0).length;
+  const revealed = list.filter((e) => e.revealed).length;
   const levels = [...new Set(list.map((e) => e.level))].sort((a, b) => a - b);
 
   return (
@@ -25,7 +26,7 @@ export function ExerciseList() {
           <strong>{clean}</strong> / {list.length} solved without hints
         </p>
         <p className="muted small">
-          {solved} solved in total · {tried} attempted
+          {solved} solved in total · {tried} attempted{revealed > 0 ? ` · ${revealed} revealed` : ''}
         </p>
       </section>
       {levels.map((lvl) => (
@@ -44,6 +45,9 @@ export function ExerciseList() {
                     ) : e.attempts > 0 ? (
                       <span className="muted small">{e.attempts} tries</span>
                     ) : null}
+                    {e.revealed && (
+                      <span className="badge revealed" title="Solution revealed">👁 revealed</span>
+                    )}
                   </span>
                 </a>
               </li>
