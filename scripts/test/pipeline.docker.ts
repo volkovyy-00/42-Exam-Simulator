@@ -1,10 +1,10 @@
 // Docker-backed checks: `npm run test:docker -w scripts` (GRADER_IMAGE=<tag> to use an image
 // other than grader:pinned). Skipped unless CEG_DOCKER_TESTS=1.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import type { Exercise } from '@ceg/contract';
 import { importTrainer } from '../import_trainer.ts';
 import { REPO_ROOT, loadExercises } from '../lib/content.ts';
@@ -17,8 +17,17 @@ const image = process.env.GRADER_IMAGE ?? DEFAULT_IMAGE;
 const skip = process.env.CEG_DOCKER_TESTS !== '1';
 const quiet = () => {};
 
+// Every temp dir these tests make, removed once the file is done.
+const tmpDirs: string[] = [];
+const tmp = (prefix: string) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tmpDirs.push(dir);
+  return dir;
+};
+after(() => { for (const d of tmpDirs) rmSync(d, { recursive: true, force: true }); });
+
 function fixturesCopy(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'ceg-fixtures-'));
+  const dir = tmp('ceg-fixtures-');
   cpSync(join(REPO_ROOT, 'fixtures'), dir, { recursive: true });
   return dir;
 }
@@ -62,8 +71,10 @@ test('content:check names the exercise and stage of each failure', { skip }, () 
 });
 
 test('synthetic seed: import → regen → check end to end', { skip }, () => {
-  const root = mkdtempSync(join(tmpdir(), 'ceg-content-'));
-  importTrainer(makeSyntheticSeed(), root, quiet);
+  const root = tmp('ceg-content-');
+  const seed = makeSyntheticSeed();
+  tmpDirs.push(seed);
+  importTrainer(seed, root, quiet);
   const r = regen({ root, image, log: quiet });
   assert.deepEqual(r.failed, []);
   assert.equal(r.seedDiffs, 0);

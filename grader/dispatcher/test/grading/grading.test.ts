@@ -26,11 +26,13 @@ const gradeContainers = () => docker('ps', '-a', '--filter', 'name=grade-', '--f
 
 let app: FastifyInstance;
 let jobsDir: string;
+let ownJobsDir = false; // only remove a jobs dir we created, never a JOBS_DIR passed in
 let contentDir: string;
 let sandboxCalls = 0;
 
 before(async () => {
   docker('image', 'inspect', IMAGE); // fail fast without the image
+  ownJobsDir = !process.env.JOBS_DIR;
   jobsDir = process.env.JOBS_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'ceg-jobs-'));
   fs.mkdirSync(jobsDir, { recursive: true });
   fs.chmodSync(jobsDir, 0o755);
@@ -61,6 +63,7 @@ before(async () => {
 after(async () => {
   await app?.close();
   if (contentDir) fs.rmSync(contentDir, { recursive: true, force: true });
+  if (ownJobsDir && jobsDir) fs.rmSync(jobsDir, { recursive: true, force: true });
 });
 
 function assertClean() {

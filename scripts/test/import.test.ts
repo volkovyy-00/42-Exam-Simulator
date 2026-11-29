@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -24,9 +24,13 @@ function snapshot(dir: string): Map<string, string> {
 
 const quiet = () => {};
 
-test('import builds content/ from disk, validates, and is idempotent', () => {
+test('import builds content/ from disk, validates, and is idempotent', (t) => {
   const seed = makeSyntheticSeed();
   const root = mkdtempSync(join(tmpdir(), 'ceg-content-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(seed, { recursive: true, force: true });
+  });
   const res = importTrainer(seed, root, quiet);
   assert.equal(res.count, 2);
   assert.deepEqual(res.levels, { 0: 1, 2: 1 });
