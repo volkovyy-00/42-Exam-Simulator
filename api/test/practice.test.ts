@@ -178,6 +178,32 @@ describe('practice', () => {
     assert.equal(during.statusCode, 403);
   });
 
+  it('solution: an admin may reveal before any attempt; the reveal is recorded and listed as revealed, not solved', async () => {
+    const req = as(t.app, await login(t.app, 'admin_p11'));
+    t.app.db.prepare("UPDATE users SET is_admin = 1 WHERE username = 'admin_p11'").run();
+    const r = await req('GET', '/api/practice/gym_strlen/solution');
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().source, fs.readFileSync(path.join(FIXTURES, 'refs/gym_strlen.c'), 'utf8'));
+    const n = (t.app.db.prepare(`SELECT COUNT(*) AS n FROM reveals WHERE exercise_id = 'gym_strlen'
+      AND user_id = (SELECT id FROM users WHERE username = 'admin_p11')`).get() as { n: number }).n;
+    assert.equal(n, 1);
+    assert.equal(fake.requests.length, 0, 'nothing was graded');
+    const list = (await req('GET', '/api/exercises')).json().exercises as { id: string; solved: boolean; revealed: boolean }[];
+    const by = Object.fromEntries(list.map((e) => [e.id, e]));
+    assert.deepEqual([by.gym_strlen?.revealed, by.gym_strlen?.solved], [true, false]);
+    assert.equal(by.gym_echo_first?.revealed, false);
+    // Still blocked during an exam, admin or not.
+    assert.equal((await req('POST', '/api/exams', { profile_id: 'piscine_exam' })).statusCode, 201);
+    assert.equal((await req('GET', '/api/practice/gym_echo_first/solution')).statusCode, 403);
+  });
+
+  it('solution: a non-admin stays 403 before an attempt and sees revealed: false', async () => {
+    const req = as(t.app, await login(t.app, 'user_p12'));
+    assert.equal((await req('GET', '/api/practice/gym_strlen/solution')).statusCode, 403);
+    const list = (await req('GET', '/api/exercises')).json().exercises as { id: string; revealed: boolean }[];
+    assert.ok(list.every((e) => e.revealed === false));
+  });
+
   it('practice grading is 403 during an active exam (no row, nothing graded), 200 after finish', async () => {
     const req = as(t.app, await login(t.app, 'user_p10'));
     const exam = (await req('POST', '/api/exams', { profile_id: 'piscine_exam' })).json();

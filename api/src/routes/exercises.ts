@@ -31,6 +31,8 @@ export async function exerciseRoutes(app: FastifyInstance, { ctx }: { ctx: Ctx }
   }, async (req, reply) => {
     const user = userOf(req);
     const progress = progressByExercise(ctx, user.id);
+    const revealed = new Set((ctx.db.prepare('SELECT exercise_id FROM reveals WHERE user_id = ?')
+      .all(user.id) as { exercise_id: string }[]).map((r) => r.exercise_id));
     const exercises: ExerciseSummary[] = ctx.content.list(req.query.level).map((e) => {
       const p = progress.get(e.id);
       return {
@@ -40,6 +42,7 @@ export async function exerciseRoutes(app: FastifyInstance, { ctx }: { ctx: Ctx }
         attempts: p?.attempts ?? 0,
         solved: (p?.solved ?? 0) === 1,
         solved_without_hints: (p?.solved_clean ?? 0) === 1,
+        revealed: revealed.has(e.id),
       };
     });
     const body: ExerciseListResponse = { exercises };

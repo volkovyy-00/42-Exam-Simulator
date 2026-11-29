@@ -91,7 +91,7 @@ describe('exercises', () => {
     assert.ok(Array.isArray(exercises));
     assert.ok(exercises.length > 0);
     for (const e of exercises) {
-      hasKeys(e, ['id', 'level', 'kind', 'attempts', 'solved', 'solved_without_hints']);
+      hasKeys(e, ['id', 'level', 'kind', 'attempts', 'solved', 'solved_without_hints', 'revealed']);
       assert.equal(e.level, 0);
     }
   });

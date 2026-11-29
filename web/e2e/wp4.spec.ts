@@ -231,6 +231,31 @@ test.describe('practice', () => {
     });
   });
 
+  test.describe(() => {
+    // A new user graded on "another device": this browser has no draft for the exercise.
+    test.use({ account: 'fresh' });
+    test('a browser with no draft starts from the latest graded attempt; a local draft wins', async ({ page }) => {
+      for (const source of ['int old;\n', 'int latest;\n']) {
+        const r = await page.request.post('/api/practice/gym_echo_first/submissions', {
+          data: { filename: 'gym_echo_first.c', source },
+        });
+        expect(r.status(), await r.text()).toBe(200);
+      }
+      await openPractice(page);
+      await expect.poll(() => editorText(page)).toBe('int latest;\n');
+      // It became this browser's draft too.
+      const me = (await (await page.request.get('/api/me')).json()) as { user: { id: number } };
+      const key = `ceg:draft:${me.user.id}:gym_echo_first`;
+      await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), key)).toBe('int latest;\n');
+      // A draft already saved in this browser is never overwritten by the server's code.
+      await page.addInitScript((k) => localStorage.setItem(k, 'int mine;'), key);
+      await page.reload();
+      await expect(page.locator('.cm-content')).toBeVisible();
+      await page.waitForTimeout(800);
+      expect(await editorText(page)).toBe('int mine;');
+    });
+  });
+
   test('solution is locked before the first attempt', async ({ page }) => {
     await page.route('**/api/practice/*/submissions', (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: { submissions: [] } }) : route.continue());
@@ -445,13 +470,16 @@ test.describe('layout and inputs', () => {
     await page.route('**/api/exercises', (r) => r.fulfill({
       json: {
         exercises: [
-          { id: 'gym_echo_first', level: 0, kind: 'program', attempts: 2, solved: true, solved_without_hints: true },
-          { id: 'gym_strlen', level: 1, kind: 'function', attempts: 3, solved: true, solved_without_hints: false },
+          { id: 'gym_echo_first', level: 0, kind: 'program', attempts: 2, solved: true, solved_without_hints: true, revealed: false },
+          { id: 'gym_strlen', level: 1, kind: 'function', attempts: 3, solved: true, solved_without_hints: false, revealed: false },
+          { id: 'gym_probe', level: 1, kind: 'program', attempts: 0, solved: false, solved_without_hints: false, revealed: true },
         ],
       },
     }));
     await page.goto('/#/');
-    await expect(page.getByTestId('progress')).toContainText('1 / 2 solved without hints');
+    await expect(page.getByTestId('progress')).toContainText('1 / 3 solved without hints');
+    await expect(page.getByTestId('progress')).toContainText('1 revealed');
+    await expect(page.getByText('👁 revealed')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Level 0' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Level 1' })).toBeVisible();
     await expect(page.getByText('★ no hints')).toBeVisible();
